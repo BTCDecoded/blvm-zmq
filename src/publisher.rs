@@ -107,6 +107,8 @@ impl ZmqPublisher {
     pub fn publish_hashblock(&self, block_hash: &Hash) -> Result<()> {
         let g = self.inner.lock().expect("zmq publisher mutex poisoned");
         if let Some(socket) = self.hashblock.as_ref().and_then(|ep| g.sockets.get(ep)) {
+            // Hash bodies are the internal digest, not RPC display order.
+            // Decision: docs/decisions/hash-bytes-stay-internal-order.md
             socket.send("hashblock", block_hash.as_slice())?;
             debug!("Published hashblock notification: {:?}", block_hash);
         }
@@ -133,6 +135,8 @@ impl ZmqPublisher {
     pub fn publish_rawblock(&self, block: &Block) -> Result<()> {
         let g = self.inner.lock().expect("zmq publisher mutex poisoned");
         if let Some(socket) = self.rawblock.as_ref().and_then(|ep| g.sockets.get(ep)) {
+            // Empty witnesses: stripped block wire, not a witness serialization.
+            // Decision: docs/decisions/raw-payloads-omit-witnesses.md
             let block_data =
                 serialize_block_witnesses(block, &[]).map_err(|e| anyhow::anyhow!("{e}"))?;
             socket.send("rawblock", &block_data)?;
@@ -147,6 +151,7 @@ impl ZmqPublisher {
     pub fn publish_rawtx(&self, tx: &Transaction) -> Result<()> {
         let g = self.inner.lock().expect("zmq publisher mutex poisoned");
         if let Some(socket) = self.rawtx.as_ref().and_then(|ep| g.sockets.get(ep)) {
+            // Stripped transaction wire; witnesses are omitted.
             let tx_data = serialize_tx(tx).map_err(|e| anyhow::anyhow!("{e}"))?;
             socket.send("rawtx", &tx_data)?;
             debug!("Published rawtx notification: {} bytes", tx_data.len());
@@ -166,6 +171,8 @@ impl ZmqPublisher {
                 .fetch_add(1, Ordering::Relaxed)
                 .wrapping_add(1);
 
+            // 33-byte body: flag then internal hash. Not Core's sequence frame.
+            // Decision: docs/decisions/sequence-body-is-flag-then-hash.md
             let mut data = Vec::with_capacity(33);
             data.push(if is_mempool_entry { 0x01 } else { 0x02 });
             data.extend_from_slice(tx_hash.as_slice());

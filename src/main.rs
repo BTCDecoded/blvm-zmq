@@ -32,6 +32,7 @@ impl Database for StatelessDatabase {
 }
 
 // The SDK dispatches events serially; avoid reserving a worker stack per host CPU.
+// Decision: docs/decisions/current-thread-runtime.md
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     let bootstrap = ModuleBootstrap::init_module(MODULE_NAME);

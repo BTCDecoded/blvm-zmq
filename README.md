@@ -2,6 +2,8 @@
 
 First-party **blvm-node** module that binds **ZeroMQ PUB** sockets and publishes Bitcoin-compatible notifications:
 
+Comment decisions: [docs/decisions/README.md](docs/decisions/README.md).
+
 | Topic      | When |
 |------------|------|
 | `hashblock` / `rawblock` | Connected block (`NewBlock` or `BlockMined`; `rawblock` fetches the block over IPC) |

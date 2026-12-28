@@ -42,6 +42,7 @@ impl ZmqModule {
         };
         {
             // A locally mined block can emit both events for the same tip.
+            // Decision: docs/decisions/mined-block-publishes-once.md
             let mut last = self.last_block.lock().expect("last block mutex poisoned");
             if *last == Some(block_hash) {
                 return Ok(());
@@ -92,6 +93,8 @@ impl ZmqModule {
                     }
                 }
                 Ok(None) => {
+                    // The add already happened; still publish hash and sequence.
+                    // Decision: docs/decisions/missing-tx-still-publishes-hash.md
                     if let Err(e) = self.publisher.publish_hashtx(&tx_hash) {
                         warn!("blvm-zmq hashtx (tx gone): {}", e);
                     }

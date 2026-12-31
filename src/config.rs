@@ -40,7 +40,8 @@ pub struct ZmqConfig {
 blvm_sdk::impl_module_config!(ZmqConfig);
 
 impl ZmqConfig {
-    /// Treat explicit empty values as disabled, including node-injected overrides.
+    /// Keep explicit empty values. `topic_bind` treats `Some("")` as off.
+    /// Converting empty to `None` would fall back to `endpoint`.
     pub fn disable_empty_endpoints(&mut self) {
         for endpoint in [
             &mut self.endpoint,
@@ -50,11 +51,10 @@ impl ZmqConfig {
             &mut self.rawtx,
             &mut self.sequence,
         ] {
-            if endpoint
-                .as_deref()
-                .is_some_and(|value| value.trim().is_empty())
+            if let Some(value) = endpoint
+                && value.trim().is_empty()
             {
-                *endpoint = None;
+                *value = String::new();
             }
         }
     }
@@ -128,7 +128,13 @@ mod tests {
         };
         config.disable_empty_endpoints();
         assert!(config.is_enabled());
-        assert!(config.rawtx.is_none());
-        assert!(config.sequence.is_none());
+        assert_eq!(config.rawtx.as_deref(), Some(""));
+        assert_eq!(config.sequence.as_deref(), Some(""));
+        assert!(config.topic_bind(&config.rawtx).is_none());
+        assert!(config.topic_bind(&config.sequence).is_none());
+        assert_eq!(
+            config.topic_bind(&config.hashblock),
+            Some("tcp://127.0.0.1:28332")
+        );
     }
 }

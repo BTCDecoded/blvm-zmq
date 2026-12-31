@@ -7,7 +7,7 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
-use tracing::{debug, info, warn};
+use tracing::{debug, info};
 use zeromq::{Context as ZmqContext, PUB, Socket};
 
 use crate::config::ZmqConfig;
@@ -166,17 +166,14 @@ impl ZmqPublisher {
             .as_ref()
             .and_then(|ep| g.sockets.get(ep))
         {
-            let sequence_num = self
-                .sequence
-                .fetch_add(1, Ordering::Relaxed)
-                .wrapping_add(1);
-
             // 33-byte body: flag then internal hash. Not Core's sequence frame.
             // Decision: docs/decisions/sequence-body-is-flag-then-hash.md
             let mut data = Vec::with_capacity(33);
             data.push(if is_mempool_entry { 0x01 } else { 0x02 });
             data.extend_from_slice(tx_hash.as_slice());
 
+            let sequence_num = socket.sequence.get();
+            let _ = self.sequence.fetch_add(1, Ordering::Relaxed);
             socket.send("sequence", &data)?;
             debug!(
                 "Published sequence notification: seq={}, tx={:?}, entry={}",
@@ -187,12 +184,8 @@ impl ZmqPublisher {
     }
 
     pub fn publish_block(&self, block: &Block, block_hash: &Hash) -> Result<()> {
-        if let Err(e) = self.publish_hashblock(block_hash) {
-            warn!("Failed to publish hashblock notification: {}", e);
-        }
-        if let Err(e) = self.publish_rawblock(block) {
-            warn!("Failed to publish rawblock notification: {}", e);
-        }
+        self.publish_hashblock(block_hash)?;
+        self.publish_rawblock(block)?;
         Ok(())
     }
 
@@ -202,15 +195,9 @@ impl ZmqPublisher {
         tx_hash: &Hash,
         is_mempool_entry: bool,
     ) -> Result<()> {
-        if let Err(e) = self.publish_hashtx(tx_hash) {
-            warn!("Failed to publish hashtx notification: {}", e);
-        }
-        if let Err(e) = self.publish_rawtx(tx) {
-            warn!("Failed to publish rawtx notification: {}", e);
-        }
-        if let Err(e) = self.publish_sequence(tx_hash, is_mempool_entry) {
-            warn!("Failed to publish sequence notification: {}", e);
-        }
+        self.publish_hashtx(tx_hash)?;
+        self.publish_rawtx(tx)?;
+        self.publish_sequence(tx_hash, is_mempool_entry)?;
         Ok(())
     }
 }

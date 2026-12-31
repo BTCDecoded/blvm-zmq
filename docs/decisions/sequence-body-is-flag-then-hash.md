@@ -9,7 +9,7 @@ The `sequence` body is 33 bytes: `0x01` for a mempool add or `0x02` for a remova
 
 ## Because
 
-`publish_sequence` allocates 33 bytes, pushes `0x01` when `is_mempool_entry` is true and `0x02` otherwise, then appends `tx_hash`. `on_mempool_added` calls it with `true`. `on_mempool_removed` calls it with `false`. Removal publishes `sequence` only. The per-socket counter stays in the third ZMQ frame. The `AtomicU32` on `ZmqPublisher` is incremented for the debug log and is not written into the body.
+`publish_sequence` allocates 33 bytes, pushes `0x01` when `is_mempool_entry` is true and `0x02` otherwise, then appends `tx_hash`. `on_mempool_added` calls it with `true`. `on_mempool_removed` calls it with `false`. Removal publishes `sequence` only. The per-socket counter stays in the third ZMQ frame. The debug log prints that same per-socket `Cell<u32>` and is not written into the body.
 
 A later agent that copied Core's `sequence` layout would put the reversed hash first, then `A` or `R`, then an 8-byte mempool sequence. A later agent that put the socket counter in the body would duplicate the third frame. The body is the flag byte and the internal hash.
 

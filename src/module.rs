@@ -102,7 +102,17 @@ impl ZmqModule {
                         warn!("blvm-zmq sequence: {}", e);
                     }
                 }
-                Err(e) => warn!("blvm-zmq get_mempool_transaction: {}", e),
+                Err(e) => {
+                    // The add already happened. Publish hash and sequence, same as a missing body.
+                    // Decision: docs/decisions/mempool-fetch-error-still-publishes-hash.md
+                    warn!("blvm-zmq get_mempool_transaction: {}", e);
+                    if let Err(e) = self.publisher.publish_hashtx(&tx_hash) {
+                        warn!("blvm-zmq hashtx (fetch error): {}", e);
+                    }
+                    if let Err(e) = self.publisher.publish_sequence(&tx_hash, true) {
+                        warn!("blvm-zmq sequence: {}", e);
+                    }
+                }
             }
         }
         Ok(())
